@@ -31,7 +31,7 @@ export default function NewEventPage() {
       }
     })
 
-    redirect(`/admin/events/${event.id}`)
+    redirect(`/admin/events/${event.id}?created=true`)
   }
 
   return (

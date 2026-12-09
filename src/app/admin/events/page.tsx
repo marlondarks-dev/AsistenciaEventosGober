@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import prisma from '@/lib/prisma'
-import { Plus, Edit, Users, CalendarDays } from 'lucide-react'
+import { Plus, Edit, Users, CalendarDays, QrCode } from 'lucide-react'
 
 export const instant = false
 
@@ -60,10 +60,16 @@ export default async function EventsPage() {
                     </div>
                   </td>
                   <td>
-                    <Link href={`/admin/events/${event.id}`} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>
-                      <Edit size={14} style={{ marginRight: '0.25rem' }} />
-                      Administrar
-                    </Link>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <Link href={`/admin/events/${event.id}`} className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}>
+                        <Edit size={14} style={{ marginRight: '0.25rem' }} />
+                        Administrar
+                      </Link>
+                      <Link href={`/event/${event.id}/qr`} target="_blank" className="btn btn-outline" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', color: '#1D4ED8' }} title="Ver e imprimir código QR de registro">
+                        <QrCode size={14} style={{ marginRight: '0.25rem' }} />
+                        QR
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

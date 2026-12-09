@@ -9,11 +9,20 @@ import MunicipalityQuotaManager from './MunicipalityQuotaManager'
 import EmailAccessManager from './EmailAccessManager'
 import EventCheckpointsManager from './EventCheckpointsManager'
 import EventMetricsCards from './EventMetricsCards'
+import EventRegistrationQR from './EventRegistrationQR'
 
 export const instant = false
 
-export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EventDetailPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ created?: string }>
+}) {
   const { id } = await params
+  const { created } = await searchParams
+  const justCreated = created === 'true'
   const event = await prisma.event.findUnique({
     where: { id },
     include: {
@@ -151,6 +160,16 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           <DeleteEventButton eventId={event.id} eventName={event.name} />
         </div>
       </div>
+
+      {/* REGISTRATION LINK & QR CODE CARD */}
+      <EventRegistrationQR
+        eventId={event.id}
+        eventName={event.name}
+        eventLocation={event.location}
+        eventStartDate={event.startDate ? event.startDate.toISOString() : null}
+        eventStatus={event.status}
+        justCreated={justCreated}
+      />
 
       {/* LIVE METRICS & QUICK ACTION CARDS */}
       <EventMetricsCards

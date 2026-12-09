@@ -323,13 +323,17 @@ export default function EventMetricsCards({
             <span>Formulario en Sitio (Foto + QR)</span>
             <Printer size={18} />
           </Link>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <Link href={`/event/${eventId}/register`} target="_blank" className="btn btn-outline" style={{ flex: 1, justifyContent: 'space-between', fontSize: '0.78rem', padding: '0.45rem 0.65rem' }}>
               <span>Pre-Registro</span>
               <ExternalLink size={13} />
             </Link>
-            <CopyLink url={`/event/${eventId}/register`} />
+            <Link href={`/event/${eventId}/qr`} target="_blank" className="btn btn-outline" style={{ flex: 1, justifyContent: 'space-between', fontSize: '0.78rem', padding: '0.45rem 0.65rem', backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', color: '#1D4ED8' }}>
+              <span>Afiche QR</span>
+              <QrCode size={13} />
+            </Link>
           </div>
+          <CopyLink url={`/event/${eventId}/register`} />
         </div>
 
       </div>
