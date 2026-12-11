@@ -12,6 +12,14 @@ const MUNICIPIOS_NDS = [
 export default function FormConfigBuilder({ initialConfig }: { initialConfig?: any }) {
   const [showDemographics, setShowDemographics] = useState(initialConfig?.showDemographics ?? true)
   const [showMedical, setShowMedical] = useState(initialConfig?.showMedical ?? true)
+  const [showGrupoJuvenil, setShowGrupoJuvenil] = useState<boolean>(initialConfig?.showGrupoJuvenil ?? false)
+  const [attendanceMode, setAttendanceMode] = useState<'auto' | 'direct' | 'preregister'>(
+    initialConfig?.autoMarkAttendance === true
+      ? 'direct'
+      : initialConfig?.autoMarkAttendance === false
+        ? 'preregister'
+        : 'auto'
+  )
   const [customQuestions, setCustomQuestions] = useState<{id: string, label: string, type: string, required: boolean, optionsString?: string}[]>(initialConfig?.customQuestions || [])
   const [checkpointsConfig, setCheckpointsConfig] = useState(initialConfig?.checkpoints?.join(', ') || "Ingreso")
   
@@ -89,8 +97,16 @@ export default function FormConfigBuilder({ initialConfig }: { initialConfig?: a
   const uniqueAllowedEmails = Array.from(new Set(parsedAllowedEmails))
 
   const configJson = JSON.stringify({
+    ...(initialConfig?.hasKit !== undefined ? { hasKit: initialConfig.hasKit } : {}),
+    ...(initialConfig?.dailySchedule !== undefined ? { dailySchedule: initialConfig.dailySchedule } : {}),
+    ...(attendanceMode === 'direct'
+      ? { autoMarkAttendance: true }
+      : attendanceMode === 'preregister'
+        ? { autoMarkAttendance: false }
+        : {}),
     showDemographics,
     showMedical,
+    showGrupoJuvenil,
     customQuestions: formattedQuestions,
     checkpoints: checkpointsConfig.split(',').map((s: string) => s.trim()).filter((s: string) => Boolean(s)),
     municipalityQuotas,
@@ -335,6 +351,80 @@ export default function FormConfigBuilder({ initialConfig }: { initialConfig?: a
           <input type="checkbox" checked={showMedical} onChange={e => setShowMedical(e.target.checked)} style={{ width: '1.2rem', height: '1.2rem', accentColor: '#2563EB' }} />
           Habilitar sección "Información Médica y de Emergencia" (EPS, Alergias, Contacto)
         </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', fontWeight: 500 }}>
+          <input type="checkbox" checked={showGrupoJuvenil} onChange={e => setShowGrupoJuvenil(e.target.checked)} style={{ width: '1.2rem', height: '1.2rem', accentColor: '#2563EB' }} />
+          Habilitar pregunta "¿A qué grupo pertenece?" (Solo eventos de Juventudes: CMJ, PMJ, Base Juvenil, Enlace Municipal)
+        </label>
+      </div>
+
+      {/* SECCIÓN 3B: MODO DE ASISTENCIA (MISMO DÍA / SIN REFRIGERIO) */}
+      <div style={{ backgroundColor: '#FFFFFF', padding: '1.25rem', borderRadius: '10px', border: '1px solid #CBD5E1', marginBottom: '1.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
+          <div style={{ backgroundColor: '#F0FDF4', padding: '0.45rem', borderRadius: '8px' }}>
+            <ShieldCheck size={20} color="#16A34A" />
+          </div>
+          <div>
+            <h4 style={{ fontWeight: 800, color: '#0F172A', margin: 0, fontSize: '1rem' }}>
+              Registro como Asistencia (Sin depender de Refrigerio ni Escáner)
+            </h4>
+            <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.15rem 0 0' }}>
+              Define si las personas que se registren por el enlace/QR quedan marcadas automáticamente como <strong>ASISTIÓ</strong> (sin necesidad de escanear refrigerios).
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+          <label
+            onClick={() => setAttendanceMode('auto')}
+            style={{
+              display: 'flex', alignItems: 'flex-start', gap: '0.6rem', padding: '0.85rem', borderRadius: '8px', cursor: 'pointer',
+              border: attendanceMode === 'auto' ? '2px solid #16A34A' : '1px solid #CBD5E1',
+              backgroundColor: attendanceMode === 'auto' ? '#F0FDF4' : '#FFFFFF'
+            }}
+          >
+            <input type="radio" name="attendanceModeRadio" checked={attendanceMode === 'auto'} onChange={() => setAttendanceMode('auto')} style={{ marginTop: '0.2rem', accentColor: '#16A34A' }} />
+            <div>
+              <strong style={{ fontSize: '0.84rem', color: '#0F172A', display: 'block' }}>⚡ Automático (Recomendado)</strong>
+              <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.35, display: 'block', marginTop: '0.2rem' }}>
+                En eventos de <strong>1 solo día</strong>, quien se registre ese mismo día queda marcado como <strong>ASISTIÓ</strong> sin depender de refrigerio. Días antes queda en Pre-Registro.
+              </span>
+            </div>
+          </label>
+
+          <label
+            onClick={() => setAttendanceMode('direct')}
+            style={{
+              display: 'flex', alignItems: 'flex-start', gap: '0.6rem', padding: '0.85rem', borderRadius: '8px', cursor: 'pointer',
+              border: attendanceMode === 'direct' ? '2px solid #2563EB' : '1px solid #CBD5E1',
+              backgroundColor: attendanceMode === 'direct' ? '#EFF6FF' : '#FFFFFF'
+            }}
+          >
+            <input type="radio" name="attendanceModeRadio" checked={attendanceMode === 'direct'} onChange={() => setAttendanceMode('direct')} style={{ marginTop: '0.2rem', accentColor: '#2563EB' }} />
+            <div>
+              <strong style={{ fontSize: '0.84rem', color: '#0F172A', display: 'block' }}>✅ Asistencia Directa Siempre</strong>
+              <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.35, display: 'block', marginTop: '0.2rem' }}>
+                Todo participante que llene el formulario queda marcado de una vez como <strong>ASISTIÓ</strong> (con punto <em>Ingreso</em>), sin requerir refrigerios ni escáner.
+              </span>
+            </div>
+          </label>
+
+          <label
+            onClick={() => setAttendanceMode('preregister')}
+            style={{
+              display: 'flex', alignItems: 'flex-start', gap: '0.6rem', padding: '0.85rem', borderRadius: '8px', cursor: 'pointer',
+              border: attendanceMode === 'preregister' ? '2px solid #D97706' : '1px solid #CBD5E1',
+              backgroundColor: attendanceMode === 'preregister' ? '#FFFBEB' : '#FFFFFF'
+            }}
+          >
+            <input type="radio" name="attendanceModeRadio" checked={attendanceMode === 'preregister'} onChange={() => setAttendanceMode('preregister')} style={{ marginTop: '0.2rem', accentColor: '#D97706' }} />
+            <div>
+              <strong style={{ fontSize: '0.84rem', color: '#0F172A', display: 'block' }}>📋 Solo Pre-Registro (Con Escáner)</strong>
+              <span style={{ fontSize: '0.74rem', color: '#475569', lineHeight: 1.35, display: 'block', marginTop: '0.2rem' }}>
+                Siempre queda como <em>Pendiente / Pre-registrado</em> hasta que un operador lo escanee en puerta o estación.
+              </span>
+            </div>
+          </label>
+        </div>
       </div>
 
       {/* SECCIÓN 3: PUNTOS DE CONTROL */}
@@ -343,10 +433,21 @@ export default function FormConfigBuilder({ initialConfig }: { initialConfig?: a
           <div>
             <h4 style={{ fontWeight: 700, color: '#0F172A', margin: 0 }}>Puntos de Control y Entregas por Día (Scanners / Comidas)</h4>
             <p style={{ fontSize: '0.8rem', color: '#64748B', margin: '0.2rem 0 0' }}>
-              Define los puntos separados por comas. Para eventos de varios días, usa el formato: <code>Día - Comida</code> (ej. <code>Viernes 23 - Almuerzo</code>).
+              Define los puntos separados por comas. Para eventos sin refrigerios, deja únicamente <code>Ingreso</code>.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ fontSize: '0.75rem', padding: '0.3rem 0.6rem', backgroundColor: '#EFF6FF', color: '#1D4ED8', borderColor: '#BFDBFE' }}
+              onClick={() => {
+                setCheckpointsConfig("Ingreso")
+                setAttendanceMode('direct')
+              }}
+            >
+              ✓ Solo Asistencia (Sin Refrigerios)
+            </button>
             <button
               type="button"
               className="btn btn-outline"

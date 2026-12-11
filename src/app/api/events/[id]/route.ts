@@ -61,6 +61,14 @@ export async function PATCH(
       requiredFieldsObj.hasKit = Boolean(body.hasKit)
     }
 
+    if (body.autoMarkAttendance !== undefined) {
+      if (body.autoMarkAttendance === null) {
+        delete requiredFieldsObj.autoMarkAttendance
+      } else {
+        requiredFieldsObj.autoMarkAttendance = Boolean(body.autoMarkAttendance)
+      }
+    }
+
     if (body.checkpoints !== undefined) {
       const cpsList = Array.isArray(body.checkpoints)
         ? body.checkpoints.map((c: string) => c.toString().trim()).filter(Boolean)

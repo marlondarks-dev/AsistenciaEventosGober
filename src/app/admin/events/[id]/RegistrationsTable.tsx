@@ -3,6 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { getEventAdditionalData } from '@/lib/event-data'
 import { 
   Printer, 
   Edit3, 
@@ -309,10 +310,7 @@ export default function RegistrationsTable({
 
   // Helper to extract all attached documents & consent from a registration
   const getParticipantDocs = (reg: any): AttachedDoc[] => {
-    let addData: Record<string, any> = {}
-    try {
-      addData = JSON.parse(reg.person?.additionalData || '{}')
-    } catch (e) {}
+    const addData: Record<string, any> = getEventAdditionalData(reg.person?.additionalData, eventId)
 
     const docs: AttachedDoc[] = []
     const processedKeys = new Set<string>()
@@ -900,10 +898,7 @@ export default function RegistrationsTable({
 
   // Open Edit Modal with prepared state
   const handleOpenEdit = (reg: any) => {
-    let addData: any = {}
-    try {
-      addData = JSON.parse(reg.person.additionalData || '{}')
-    } catch (e) {}
+    const addData: any = getEventAdditionalData(reg.person?.additionalData, eventId)
 
     let photoUrl = addData.fotoIngreso || addData.foto || null
     if (!photoUrl && reg.checkpoints) {
@@ -1681,7 +1676,7 @@ export default function RegistrationsTable({
                 let photoUrl: string | null = null
                 let tel: string | null = null
                 try {
-                  const add = JSON.parse(reg.person.additionalData || '{}')
+                  const add = getEventAdditionalData(reg.person?.additionalData, eventId)
                   photoUrl = add.fotoIngreso || add.foto || null
                   tel = add.contactoEmergencia || null
                   if (!photoUrl && reg.checkpoints) {
@@ -2794,10 +2789,7 @@ export default function RegistrationsTable({
       {/* ================= VIEW PARTICIPANT & DOCUMENTS MODAL ================= */}
       {viewingReg && (() => {
         const docs = getParticipantDocs(viewingReg)
-        let addData: any = {}
-        try {
-          addData = JSON.parse(viewingReg.person?.additionalData || '{}')
-        } catch (e) {}
+        const addData: any = getEventAdditionalData(viewingReg.person?.additionalData, eventId)
 
         let photoUrl = addData.fotoIngreso || addData.foto || null
         let cps: any[] = []
@@ -3499,7 +3491,7 @@ export default function RegistrationsTable({
 
         let photoUrl: string | null = null
         try {
-          const add = JSON.parse(managingCheckpointsReg.person?.additionalData || '{}')
+          const add = getEventAdditionalData(managingCheckpointsReg.person?.additionalData, eventId)
           photoUrl = add.fotoIngreso || add.foto || null
           if (!photoUrl) {
             const ing = cps.find((c: any) => c.name === 'Ingreso' && c.evidenceUrl)

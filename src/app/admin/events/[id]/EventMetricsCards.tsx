@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { Users, UserCheck, QrCode, Printer, ExternalLink, RefreshCw, Utensils, CheckCircle2, Clock, Sparkles, Filter, Trash2 } from 'lucide-react'
 import CopyLink from './CopyLink'
+import { isSingleDayEvent, shouldAutoMarkAttendance } from '@/lib/event-attendance'
 
 interface EventMetricsCardsProps {
   eventId: string
@@ -14,6 +15,8 @@ interface EventMetricsCardsProps {
   initialConfiguredCheckpoints?: string[]
   initialAttendedWithoutIngreso?: number
   eventRequiredFields?: string
+  eventStartDate?: string
+  eventEndDate?: string
 }
 
 export default function EventMetricsCards({
@@ -24,7 +27,9 @@ export default function EventMetricsCards({
   initialCheckpoints,
   initialConfiguredCheckpoints = ['Ingreso'],
   initialAttendedWithoutIngreso = 0,
-  eventRequiredFields
+  eventRequiredFields,
+  eventStartDate,
+  eventEndDate
 }: EventMetricsCardsProps) {
   const [total, setTotal] = useState(initialTotal)
   const [attended, setAttended] = useState(initialAttended)
@@ -34,6 +39,7 @@ export default function EventMetricsCards({
   const [attendedWithoutIngreso, setAttendedWithoutIngreso] = useState(initialAttendedWithoutIngreso)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isSyncingIngreso, setIsSyncingIngreso] = useState(false)
+  const [isMarkingAllAsistio, setIsMarkingAllAsistio] = useState(false)
   const [isClearingKits, setIsClearingKits] = useState(false)
   const [lastSyncTime, setLastSyncTime] = useState<string>('')
 
@@ -141,6 +147,51 @@ export default function EventMetricsCards({
     if (!name) return false
     const n = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     return n.includes('kit') || n.includes('bienvenida')
+  }
+
+  // Check if this event supports direct / same-day attendance
+  const parsedEventConfig = useMemo(() => {
+    try {
+      return eventRequiredFields ? JSON.parse(eventRequiredFields) : {}
+    } catch {
+      return {}
+    }
+  }, [eventRequiredFields])
+
+  const isDirectOrSameDayEvent = useMemo(() => {
+    return (
+      shouldAutoMarkAttendance({
+        startDate: eventStartDate,
+        endDate: eventEndDate,
+        formConfig: parsedEventConfig
+      }) || isSingleDayEvent(eventStartDate, eventEndDate)
+    )
+  }, [eventStartDate, eventEndDate, parsedEventConfig])
+
+  // Marcar todos los pendientes (REGISTRADO) como ASISTIO (sin depender de refrigerios)
+  const handleMarkAllAsistio = async () => {
+    if (!confirm(`¿Deseas marcar como ASISTIÓ (con punto de Ingreso) a los ${pending} participante(s) registrados en este evento?\n\nNo afectará ni dependerá de los refrigerios.`)) {
+      return
+    }
+    setIsMarkingAllAsistio(true)
+    try {
+      const res = await fetch(`/api/events/${eventId}/reconcile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'mark_all_asistio' })
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Error al marcar asistencias')
+      alert(`✅ ${data.message || 'Asistencias actualizadas correctamente.'}`)
+      await fetchLatestStats(true)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('registrations-refreshed'))
+      }
+    } catch (err: any) {
+      alert(`❌ Error: ${err.message}`)
+    } finally {
+      setIsMarkingAllAsistio(false)
+    }
   }
 
   // Check if event explicitly has kit configured
@@ -385,6 +436,55 @@ export default function EventMetricsCards({
             </button>
           </div>
         </div>
+
+        {/* Banner: Evento de Registro el Mismo Día con pendientes por marcar ASISTIO */}
+        {pending > 0 && isDirectOrSameDayEvent && (
+          <div style={{
+            backgroundColor: '#F0FDF4',
+            border: '1.5px solid #86EFAC',
+            borderRadius: '12px',
+            padding: '1rem 1.25rem',
+            marginBottom: '1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '1rem'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', flex: 1, minWidth: '260px' }}>
+              <CheckCircle2 size={20} color="#15803D" style={{ marginTop: '0.1rem', flexShrink: 0 }} />
+              <div style={{ fontSize: '0.84rem', color: '#166534', lineHeight: 1.45 }}>
+                <strong>Evento de registro el mismo día:</strong> hay <strong>{pending}</strong> participante(s) con estado <em>Pendiente / Pre-registrado</em>.
+                <p style={{ margin: '0.2rem 0 0', color: '#14532D' }}>
+                  Los nuevos registros de hoy se marcan automáticamente como <strong>ASISTIÓ</strong> (sin depender de refrigerio). Puedes confirmar los {pending} anteriores con un clic.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleMarkAllAsistio}
+              disabled={isMarkingAllAsistio}
+              style={{
+                backgroundColor: '#16A34A',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.55rem 0.95rem',
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                cursor: isMarkingAllAsistio ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                boxShadow: '0 2px 6px rgba(22, 163, 74, 0.25)',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <UserCheck size={14} />
+              <span>{isMarkingAllAsistio ? 'Marcando...' : `✅ Marcar los ${pending} como Asistencia`}</span>
+            </button>
+          </div>
+        )}
 
         {/* Informative Diagnostic Banner if Ingreso differs from Asistentes Verificados */}
         {attendedWithoutIngreso > 0 && (

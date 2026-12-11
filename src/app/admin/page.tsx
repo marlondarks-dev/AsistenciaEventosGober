@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import prisma from '@/lib/prisma'
+import { getEventAdditionalData } from '@/lib/event-data'
 import { 
   Users, 
   Calendar, 
@@ -654,7 +655,7 @@ export default async function AdminDashboard() {
                 {recentRegistrations.map(reg => {
                   let photoUrl: string | null = null
                   try {
-                    const add = JSON.parse(reg.person.additionalData || '{}')
+                    const add = getEventAdditionalData(reg.person.additionalData, reg.eventId)
                     photoUrl = add.fotoIngreso || add.foto || null
                   } catch (e) {}
 

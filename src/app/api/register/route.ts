@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
 import { randomUUID } from 'crypto'
+import { shouldAutoMarkAttendance } from '@/lib/event-attendance'
+import { mergeEventAdditionalData } from '@/lib/event-data'
 
 export async function POST(request: Request) {
   try {
@@ -87,7 +89,6 @@ export async function POST(request: Request) {
       processedCustomAnswers.authorizedEmail = data.authorizedEmail.toString().trim().toLowerCase()
     }
 
-    const additionalData = JSON.stringify(processedCustomAnswers)
     const parsedBirthDate = birthDate ? new Date(birthDate) : undefined
 
     const cleanFirstName = firstName ? firstName.trim().toUpperCase() : ''
@@ -95,6 +96,35 @@ export async function POST(request: Request) {
     const cleanLastName = lastName ? lastName.trim().toUpperCase() : ''
     const cleanSecondLastName = secondLastName ? secondLastName.trim().toUpperCase() : undefined
     const cleanDocNumber = docNumber ? docNumber.trim().toUpperCase() : ''
+
+    // Look up existing person (if any) BEFORE modifying anything, to block duplicate registration in THIS event
+    const existingPerson = await prisma.person.findUnique({
+      where: {
+        documentType_documentNumber: { documentType: docType, documentNumber: cleanDocNumber }
+      }
+    })
+
+    if (existingPerson) {
+      const existingRegForEvent = await prisma.registration.findUnique({
+        where: { eventId_personId: { eventId, personId: existingPerson.id } }
+      })
+      if (existingRegForEvent && data.isOnsite !== true) {
+        return NextResponse.json({
+          error: `El documento ${docType} ${cleanDocNumber} ya se encuentra registrado en este evento. No es posible registrarse dos veces al mismo evento.`,
+          alreadyRegistered: true,
+          registrationId: existingRegForEvent.id
+        }, { status: 409 })
+      }
+    }
+
+    // Store this event's answers strictly isolated under __byEvent[eventId]
+    // so previous events keep their historical data intact and this event drags ZERO fields from other events
+    const additionalData = mergeEventAdditionalData(
+      existingPerson?.additionalData,
+      eventId,
+      processedCustomAnswers,
+      { replaceEventScope: true }
+    )
 
     const personData = {
       firstName: cleanFirstName,
@@ -111,10 +141,10 @@ export async function POST(request: Request) {
       additionalData
     }
 
-    let pId = personId
+    let pId = existingPerson?.id || personId
 
     if (pId) {
-      // Update existing person if needed
+      // Update existing person safely with isolated per-event additionalData
       await prisma.person.update({
         where: { id: pId },
         data: personData
@@ -140,11 +170,23 @@ export async function POST(request: Request) {
 
     const photoUrl = data.fotoIngreso || customAnswers?.fotoIngreso || customAnswers?.foto || null
 
-    // Determine initial status based on whether the form was filled onsite by an operator
-    const isAutoVerified = data.isOnsite === true
+    // Determine initial status based on onsite operator OR same-day / direct-attendance event
+    let eventFormConfig: any = {}
+    try {
+      eventFormConfig = event.requiredFields ? JSON.parse(event.requiredFields) : {}
+    } catch {}
+
+    const isSameDayDirectAttendance = shouldAutoMarkAttendance({
+      startDate: event.startDate,
+      endDate: event.endDate,
+      formConfig: eventFormConfig
+    })
+
+    const isAutoVerified = data.isOnsite === true || isSameDayDirectAttendance
+    const attendedByLabel = data.isOnsite === true ? 'Operador en Sitio' : 'Auto-registro (Mismo Día)'
     const initialStatus = isAutoVerified ? 'ASISTIO' : 'REGISTRADO'
     const initialAttendedAt = isAutoVerified ? new Date() : undefined
-    const initialAttendedBy = isAutoVerified ? 'Operador en Sitio' : undefined
+    const initialAttendedBy = isAutoVerified ? attendedByLabel : undefined
     const initialCheckpoints = isAutoVerified ? JSON.stringify([{ name: 'Ingreso', timestamp: new Date().toISOString(), evidenceUrl: photoUrl }]) : "[]"
 
     try {
@@ -169,27 +211,34 @@ export async function POST(request: Request) {
           where: { eventId_personId: { eventId, personId: pId } }
         })
         if (existingReg) {
-          // Si ya estaba pre-registrado y ahora llegó al sitio, lo marcamos como ASISTIO
+          // Block duplicate public submissions on the same event
+          if (data.isOnsite !== true) {
+            return NextResponse.json({
+              error: `El documento ${docType} ${cleanDocNumber} ya se encuentra registrado en este evento. No es posible registrarse dos veces al mismo evento.`,
+              alreadyRegistered: true,
+              registrationId: existingReg.id
+            }, { status: 409 })
+          }
+
+          // Onsite operator validating an existing pre-registration in this event
           const cpArray = existingReg.checkpoints ? JSON.parse(existingReg.checkpoints) : []
           const existingIngreso = cpArray.find((cp: any) => cp.name === 'Ingreso')
 
-          if (!existingIngreso && isAutoVerified) {
+          if (!existingIngreso) {
             cpArray.push({ name: 'Ingreso', timestamp: new Date().toISOString(), evidenceUrl: photoUrl })
-          } else if (existingIngreso && photoUrl && !existingIngreso.evidenceUrl) {
+          } else if (photoUrl && !existingIngreso.evidenceUrl) {
             existingIngreso.evidenceUrl = photoUrl
           }
 
-          if (isAutoVerified) {
-            await prisma.registration.update({
-              where: { id: existingReg.id },
-              data: {
-                status: 'ASISTIO',
-                attendedAt: existingReg.attendedAt || new Date(),
-                attendedBy: existingReg.attendedBy || 'Operador en Sitio',
-                checkpoints: JSON.stringify(cpArray)
-              }
-            })
-          }
+          await prisma.registration.update({
+            where: { id: existingReg.id },
+            data: {
+              status: 'ASISTIO',
+              attendedAt: existingReg.attendedAt || new Date(),
+              attendedBy: existingReg.attendedBy || attendedByLabel,
+              checkpoints: JSON.stringify(cpArray)
+            }
+          })
           revalidatePath(`/admin/events/${eventId}`)
           return NextResponse.json({ success: true, registrationId: existingReg.id })
         }

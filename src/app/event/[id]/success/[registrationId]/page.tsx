@@ -18,6 +18,7 @@ export default async function SuccessPage({ params }: { params: Promise<{ id: st
   }
 
   const shortCode = registration.id.slice(-8).toUpperCase()
+  const isAttended = registration.status === 'ASISTIO'
   const fullName = [
     registration.person.firstName,
     registration.person.middleName,
@@ -30,7 +31,9 @@ export default async function SuccessPage({ params }: { params: Promise<{ id: st
       
       {/* Top Banner */}
       <div style={{ 
-        background: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)', 
+        background: isAttended
+          ? 'linear-gradient(135deg, #065F46 0%, #16A34A 100%)'
+          : 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%)', 
         color: 'white', 
         padding: '3rem 1.5rem 4rem', 
         textAlign: 'center',
@@ -52,10 +55,12 @@ export default async function SuccessPage({ params }: { params: Promise<{ id: st
         </div>
         
         <h1 style={{ fontSize: '1.875rem', fontWeight: 800, margin: '0 0 0.5rem 0', letterSpacing: '-0.02em' }}>
-          ¡Pre-Registro Exitoso!
+          {isAttended ? '¡Asistencia Confirmada!' : '¡Pre-Registro Exitoso!'}
         </h1>
         <p style={{ fontSize: '1.05rem', opacity: 0.9, maxWidth: '550px', margin: '0 auto', lineHeight: 1.4 }}>
-          Tus datos han sido registrados en la plataforma institucional de la Gobernación de Norte de Santander.
+          {isAttended
+            ? 'Tu asistencia ha sido registrada oficialmente en la plataforma de la Gobernación de Norte de Santander.'
+            : 'Tus datos han sido registrados en la plataforma institucional de la Gobernación de Norte de Santander.'}
         </p>
       </div>
 
@@ -104,30 +109,55 @@ export default async function SuccessPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
-          {/* Institutional Instruction Box (Explaining Onsite Validation) */}
-          <div style={{
-            backgroundColor: '#EFF6FF',
-            border: '1.5px solid #BFDBFE',
-            borderRadius: '14px',
-            padding: '1.25rem',
-            marginBottom: '1.75rem',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.85rem'
-          }}>
-            <div style={{ backgroundColor: '#DBEAFE', padding: '0.4rem', borderRadius: '8px', flexShrink: 0 }}>
-              <Info size={22} color="#1D4ED8" />
+          {/* Institutional Instruction Box */}
+          {isAttended ? (
+            <div style={{
+              backgroundColor: '#F0FDF4',
+              border: '1.5px solid #BBF7D0',
+              borderRadius: '14px',
+              padding: '1.25rem',
+              marginBottom: '1.75rem',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.85rem'
+            }}>
+              <div style={{ backgroundColor: '#DCFCE7', padding: '0.4rem', borderRadius: '8px', flexShrink: 0 }}>
+                <CheckCircle2 size={22} color="#15803D" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', color: '#166534', fontSize: '0.95rem', marginBottom: '0.35rem' }}>
+                  Asistencia registrada exitosamente:
+                </strong>
+                <p style={{ color: '#14532D', fontSize: '0.85rem', margin: 0, lineHeight: 1.5 }}>
+                  Tu participación con documento <strong>{registration.person.documentType} {registration.person.documentNumber}</strong> ya figura con estado <strong>ASISTIÓ</strong> en el listado oficial del evento. ¡Gracias por asistir!
+                </p>
+              </div>
             </div>
-            <div>
-              <strong style={{ display: 'block', color: '#1E40AF', fontSize: '0.95rem', marginBottom: '0.35rem' }}>
-                Instrucciones para el ingreso al evento:
-              </strong>
-              <p style={{ color: '#1E3A8A', fontSize: '0.85rem', margin: 0, lineHeight: 1.5 }}>
-                El día del evento, preséntate en las mesas de registro en la entrada presentando tu documento de identidad (<strong>{registration.person.documentType} {registration.person.documentNumber}</strong>). 
-                Allí el personal de logística te tomará la fotografía oficial y te entregará tu <strong>escarapela con código QR</strong> para el acceso a las actividades y entrega de beneficios.
-              </p>
+          ) : (
+            <div style={{
+              backgroundColor: '#EFF6FF',
+              border: '1.5px solid #BFDBFE',
+              borderRadius: '14px',
+              padding: '1.25rem',
+              marginBottom: '1.75rem',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.85rem'
+            }}>
+              <div style={{ backgroundColor: '#DBEAFE', padding: '0.4rem', borderRadius: '8px', flexShrink: 0 }}>
+                <Info size={22} color="#1D4ED8" />
+              </div>
+              <div>
+                <strong style={{ display: 'block', color: '#1E40AF', fontSize: '0.95rem', marginBottom: '0.35rem' }}>
+                  Instrucciones para el ingreso al evento:
+                </strong>
+                <p style={{ color: '#1E3A8A', fontSize: '0.85rem', margin: 0, lineHeight: 1.5 }}>
+                  El día del evento, preséntate en las mesas de registro en la entrada presentando tu documento de identidad (<strong>{registration.person.documentType} {registration.person.documentNumber}</strong>). 
+                  Allí el personal de logística te tomará la fotografía oficial y te entregará tu <strong>escarapela con código QR</strong> para el acceso a las actividades y entrega de beneficios.
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Participant Summary Sheet */}
           <div style={{
@@ -138,7 +168,7 @@ export default async function SuccessPage({ params }: { params: Promise<{ id: st
             marginBottom: '1.75rem'
           }}>
             <h3 style={{ fontSize: '0.8rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 1rem 0' }}>
-              Datos del Pre-Registro
+              {isAttended ? 'Comprobante de Asistencia' : 'Datos del Pre-Registro'}
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.9rem' }}>
@@ -165,8 +195,8 @@ export default async function SuccessPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: '#64748B' }}>Radicado Pre-Registro:</span>
-                <span style={{ fontFamily: 'monospace', fontWeight: 800, color: '#2563EB', backgroundColor: '#EFF6FF', padding: '0.2rem 0.5rem', borderRadius: '6px', fontSize: '0.85rem' }}>
+                <span style={{ color: '#64748B' }}>{isAttended ? 'Radicado Asistencia:' : 'Radicado Pre-Registro:'}</span>
+                <span style={{ fontFamily: 'monospace', fontWeight: 800, color: isAttended ? '#15803D' : '#2563EB', backgroundColor: isAttended ? '#DCFCE7' : '#EFF6FF', padding: '0.2rem 0.5rem', borderRadius: '6px', fontSize: '0.85rem' }}>
                   #{shortCode}
                 </span>
               </div>

@@ -3,6 +3,8 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, Info, User, ShieldCheck, Map, Users, Activity, FileText, Camera, CheckCircle2, Trash2, RefreshCw, UploadCloud, Printer, RotateCcw, Lock, Mail, ArrowRight, Calendar, MapPin } from 'lucide-react'
+import { shouldAutoMarkAttendance } from '@/lib/event-attendance'
+import { getEventAdditionalData } from '@/lib/event-data'
 
 const MUNICIPIOS_NDS = [
   'Ábrego', 'Arboledas', 'Bochalema', 'Bucarasica', 'Cáchira', 'Cácota', 'Chinácota', 'Chitagá', 'Convención', 'Cúcuta',
@@ -64,8 +66,13 @@ export default function ClientForm({
   const [error, setError] = useState<string | null>(null)
   
   const [person, setPerson] = useState<any>(null)
+  const [alreadyRegisteredInEvent, setAlreadyRegisteredInEvent] = useState(false)
   const [docType, setDocType] = useState('')
   const [docNumber, setDocNumber] = useState('')
+
+  useEffect(() => {
+    setAlreadyRegisteredInEvent(false)
+  }, [docType, docNumber])
   const [uploadingFiles, setUploadingFiles] = useState<Record<string, boolean>>({})
 
   // Onsite entrance photo state
@@ -247,24 +254,34 @@ export default function ClientForm({
     
     setLoading(true)
     setError(null)
+    setAlreadyRegisteredInEvent(false)
     
     try {
-      const res = await fetch(`/api/person/lookup?type=${docType}&number=${docNumber}&eventId=${eventId}`)
+      const cleanNum = docNumber.trim().toUpperCase()
+      const res = await fetch(`/api/person/lookup?type=${encodeURIComponent(docType)}&number=${encodeURIComponent(cleanNum)}&eventId=${encodeURIComponent(eventId)}&mode=${encodeURIComponent(mode || 'public')}`)
       const data = await res.json()
       
       if (!res.ok) {
         throw new Error(data.error || 'Error al consultar')
       }
 
-      if (data.person) {
+      if (data.alreadyRegistered && !isOnsite) {
+        setPerson(null)
+        setFotoIngreso(null)
+        setAlreadyRegisteredInEvent(true)
+        setError(`El documento ${docType} ${cleanNum} ya se encuentra registrado en este evento. No es posible registrarse dos veces al mismo evento.`)
+        return
+      }
+
+      if (data.person && isOnsite) {
         setPerson(data.person)
         if (data.alreadyRegistered) {
-          setError(`Esta persona (${docType} ${docNumber} - ${data.person.firstName} ${data.person.lastName}) ya se encuentra registrada en este evento.`)
+          setError(`Esta persona (${docType} ${cleanNum} - ${data.person.firstName} ${data.person.lastName}) ya se encuentra registrada en este evento.`)
         }
 
-        const addData = data.person.additionalData ? JSON.parse(data.person.additionalData) : {}
+        const addData = getEventAdditionalData(data.person.additionalData, eventId)
         
-        // Extract known non-standard fields
+        // Extract known non-standard fields for THIS event only
         const {
           dataTreatment, discapacidad, grupoEtnico, victima, liderSocial, grupoJuvenil,
           alergiasMedicas, eps, contactoEmergencia, foto, fotoIngreso: savedFotoIngreso, ...restDynamic
@@ -302,21 +319,11 @@ export default function ClientForm({
           dynamicAnswers: restDynamic || {}
         })
       } else {
-        // PERSONA NUEVA: Asegurar que todos los campos queden en blanco
+        // Evento independiente: NO arrastrar datos de otros eventos anteriores
         setPerson(null)
-        setFotoIngreso(null)
-        setFormData(prev => ({
-          ...INITIAL_FORM_DATA,
-          dataTreatment: prev.dataTreatment
-        }))
       }
     } catch (err: any) {
       setPerson(null)
-      setFotoIngreso(null)
-      setFormData(prev => ({
-        ...INITIAL_FORM_DATA,
-        dataTreatment: prev.dataTreatment
-      }))
       if (!err.message?.includes('No encontrado')) {
         setError(err.message)
       }
@@ -327,6 +334,10 @@ export default function ClientForm({
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (alreadyRegisteredInEvent && !isOnsite) {
+      setError(`El documento ${docType} ${docNumber.trim().toUpperCase()} ya se encuentra registrado en este evento. No es posible registrarse dos veces al mismo evento.`)
+      return
+    }
     if (formData.dataTreatment !== 'SI') {
       setError('Debe aceptar la política de tratamiento de datos para continuar.')
       return
@@ -423,6 +434,12 @@ export default function ClientForm({
   // Determine which sections to show (default true to maintain compatibility with existing events)
   const showDemographics = formConfig?.showDemographics !== false
   const showMedical = formConfig?.showMedical !== false
+  const showGrupoJuvenil = formConfig?.showGrupoJuvenil === true
+  const isDirectAttendance = !isOnsite && shouldAutoMarkAttendance({
+    startDate: eventData?.startDate,
+    endDate: eventData?.endDate,
+    formConfig
+  })
   const customQuestions = formConfig?.customQuestions || []
 
   // If email restriction is active and access hasn't been granted yet, show gate screen
@@ -628,17 +645,17 @@ export default function ClientForm({
             Gobernación de Norte de Santander
           </span>
           <span style={{ 
-            backgroundColor: isOnsite ? '#EFF6FF' : '#FEF3C7', 
-            color: isOnsite ? '#1D4ED8' : '#B45309', 
+            backgroundColor: isOnsite ? '#EFF6FF' : (isDirectAttendance ? '#F0FDF4' : '#FEF3C7'), 
+            color: isOnsite ? '#1D4ED8' : (isDirectAttendance ? '#15803D' : '#B45309'), 
             padding: '0.3rem 0.85rem', 
             borderRadius: '20px', 
             fontSize: '0.75rem', 
             fontWeight: 800, 
-            border: `1px solid ${isOnsite ? '#BFDBFE' : '#FDE68A'}`, 
+            border: `1px solid ${isOnsite ? '#BFDBFE' : (isDirectAttendance ? '#BBF7D0' : '#FDE68A')}`, 
             letterSpacing: '0.04em',
             textTransform: 'uppercase'
           }}>
-            {isOnsite ? 'Control y Registro en Sitio' : 'Pre-Registro Oficial'}
+            {isOnsite ? 'Control y Registro en Sitio' : (isDirectAttendance ? 'Registro de Asistencia en Vivo' : 'Pre-Registro Oficial')}
           </span>
         </div>
 
@@ -659,7 +676,9 @@ export default function ClientForm({
         <p style={{ color: '#64748B', fontSize: 'clamp(0.88rem, 2.5vw, 1rem)', fontWeight: 500, maxWidth: '650px', margin: '0 auto', lineHeight: 1.5 }}>
           {isOnsite 
             ? 'Digite la cédula para cargar datos, capture la fotografía del asistente y confirme el ingreso con código QR.'
-            : 'Por favor lea atentamente y diligencie todos los campos requeridos en el siguiente formulario para asegurar su pre-registro oficial.'}
+            : isDirectAttendance
+              ? 'Diligencie los campos requeridos para registrar su asistencia oficial al evento de hoy.'
+              : 'Por favor lea atentamente y diligencie todos los campos requeridos en el siguiente formulario para asegurar su pre-registro oficial.'}
         </p>
       </div>
 
@@ -1246,16 +1265,18 @@ export default function ClientForm({
                       <option value="RURAL">Rural</option>
                     </select>
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">¿A qué grupo pertenece?</label>
-                    <select value={formData.grupoJuvenil} onChange={e => setFormData({...formData, grupoJuvenil: e.target.value})}>
-                      <option value="">Ninguno / No Aplica</option>
-                      <option value="CMJ">CMJ (Consejo Municipal de Juventudes)</option>
-                      <option value="PMJ">PMJ (Plataforma Municipal de Juventudes)</option>
-                      <option value="BASE_JUVENIL">Base Juvenil</option>
-                      <option value="ENLACE_MUNICIPAL">Enlace Municipal</option>
-                    </select>
-                  </div>
+                  {showGrupoJuvenil && (
+                    <div className="form-group">
+                      <label className="form-label">¿A qué grupo pertenece?</label>
+                      <select value={formData.grupoJuvenil} onChange={e => setFormData({...formData, grupoJuvenil: e.target.value})}>
+                        <option value="">Ninguno / No Aplica</option>
+                        <option value="CMJ">CMJ (Consejo Municipal de Juventudes)</option>
+                        <option value="PMJ">PMJ (Plataforma Municipal de Juventudes)</option>
+                        <option value="BASE_JUVENIL">Base Juvenil</option>
+                        <option value="ENLACE_MUNICIPAL">Enlace Municipal</option>
+                      </select>
+                    </div>
+                  )}
 
                   <div className="form-group md:col-span-2">
                     <label className="form-label">Nivel de Escolaridad</label>
@@ -1450,7 +1471,8 @@ export default function ClientForm({
                 const selectedQuota = formData.municipality ? munQuotas[formData.municipality] : undefined
                 const selectedCount = formData.municipality ? (municipalityCounts[formData.municipality] || 0) : 0
                 const isSelectedFull = Boolean(selectedQuota && selectedQuota > 0 && selectedCount >= selectedQuota)
-                const isBlocked = !isOnsite && isSelectedFull
+                const isDuplicateBlocked = !isOnsite && alreadyRegisteredInEvent
+                const isBlocked = (!isOnsite && isSelectedFull) || isDuplicateBlocked
 
                 return (
                   <button 
@@ -1463,7 +1485,7 @@ export default function ClientForm({
                       textTransform: 'uppercase', 
                       letterSpacing: '0.5px',
                       borderRadius: '12px',
-                      backgroundColor: isBlocked ? '#94A3B8' : '#16A34A',
+                      backgroundColor: isDuplicateBlocked ? '#DC2626' : (isBlocked ? '#94A3B8' : '#16A34A'),
                       color: '#FFFFFF',
                       cursor: isBlocked ? 'not-allowed' : 'pointer',
                       border: 'none',
@@ -1473,9 +1495,11 @@ export default function ClientForm({
                   >
                     {loading 
                       ? 'Procesando...' 
-                      : isBlocked 
-                        ? `Cupo Lleno para ${formData.municipality}` 
-                        : (isOnsite ? 'Confirmar Registro e Imprimir QR' : 'Confirmar Pre-Registro')}
+                      : isDuplicateBlocked
+                        ? 'Ya estás registrado en este evento'
+                        : isBlocked 
+                          ? `Cupo Lleno para ${formData.municipality}` 
+                          : (isOnsite ? 'Confirmar Registro e Imprimir QR' : (isDirectAttendance ? 'Confirmar Asistencia' : 'Confirmar Pre-Registro'))}
                   </button>
                 )
               })()}

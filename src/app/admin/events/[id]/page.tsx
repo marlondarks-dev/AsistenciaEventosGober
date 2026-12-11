@@ -181,6 +181,8 @@ export default async function EventDetailPage({
         initialConfiguredCheckpoints={checkpoints}
         initialAttendedWithoutIngreso={attendedWithoutIngreso}
         eventRequiredFields={event.requiredFields || undefined}
+        eventStartDate={event.startDate ? event.startDate.toISOString() : undefined}
+        eventEndDate={event.endDate ? event.endDate.toISOString() : undefined}
       />
 
       {/* CHECKPOINTS & DAILY MEALS SCHEDULE MANAGER */}

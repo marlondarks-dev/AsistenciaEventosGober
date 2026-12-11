@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import * as xlsx from 'xlsx'
+import { getEventAdditionalData } from '@/lib/event-data'
 
 function calculateAge(birthDate: Date | string | null | undefined): number | string {
   if (!birthDate) return 'No registrada'
@@ -147,15 +148,7 @@ export async function GET(
         ? 'Habitante de calle'
         : (p.specialCondition || 'Ninguna')
 
-      let addData: Record<string, any> = {}
-      if (p.additionalData) {
-        try {
-          const parsed = JSON.parse(p.additionalData)
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            addData = parsed
-          }
-        } catch (e) {}
-      }
+      const addData: Record<string, any> = getEventAdditionalData(p.additionalData, eventId)
 
       // Format juvenile group nicely
       let grupoJuvenilDisplay = addData.grupoJuvenil || ''

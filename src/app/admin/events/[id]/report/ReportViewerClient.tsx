@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { getEventAdditionalData } from '@/lib/event-data'
 import { 
   Printer, 
   ArrowLeft, 
@@ -493,14 +494,8 @@ export default function ReportViewerClient({ event, registrations }: ReportViewe
     // Ordenar cronológicamente por fecha (Ingreso -> Miércoles -> Jueves -> Viernes)
     const cps = sortCheckpointsChronologically(rawCps)
 
-    // Parse additionalData
-    let addData: Record<string, any> = {}
-    if (p.additionalData) {
-      try {
-        const parsed = JSON.parse(p.additionalData)
-        if (parsed && typeof parsed === 'object') addData = parsed
-      } catch {}
-    }
+    // Parse additionalData scoped to this event
+    const addData: Record<string, any> = getEventAdditionalData(p.additionalData, event.id)
 
     // Photo logic
     let photoUrl = addData.fotoIngreso || addData.foto || null
@@ -994,13 +989,7 @@ export default function ReportViewerClient({ event, registrations }: ReportViewe
       const uniqueUrls = new Set<string>()
       for (const reg of filteredRegistrations) {
         const p = reg.person || {}
-        let addData: Record<string, any> = {}
-        if (p.additionalData) {
-          try {
-            const parsed = JSON.parse(p.additionalData)
-            if (parsed && typeof parsed === 'object') addData = parsed
-          } catch {}
-        }
+        const addData: Record<string, any> = getEventAdditionalData(p.additionalData, event.id)
 
         const cps: any[] = []
         if (reg.checkpoints) {
@@ -1093,13 +1082,7 @@ export default function ReportViewerClient({ event, registrations }: ReportViewe
 
       // Recolectar fotos de esta ficha
       const p = reg.person || {}
-      let addData: Record<string, any> = {}
-      if (p.additionalData) {
-        try {
-          const parsed = JSON.parse(p.additionalData)
-          if (parsed && typeof parsed === 'object') addData = parsed
-        } catch {}
-      }
+      const addData: Record<string, any> = getEventAdditionalData(p.additionalData, event.id)
 
       const cps: any[] = []
       if (reg.checkpoints) {
@@ -1759,13 +1742,7 @@ export default function ReportViewerClient({ event, registrations }: ReportViewe
             // Ordenar por fecha cronológica (Ingreso -> Miércoles -> Jueves -> Viernes)
             const cps = sortCheckpointsChronologically(rawCps)
 
-            let addData: Record<string, any> = {}
-            if (p.additionalData) {
-              try {
-                const parsed = JSON.parse(p.additionalData)
-                if (parsed && typeof parsed === 'object') addData = parsed
-              } catch (e) {}
-            }
+            const addData: Record<string, any> = getEventAdditionalData(p.additionalData, event.id)
 
             // Photo logic
             let photoUrl = addData.fotoIngreso || addData.foto || null

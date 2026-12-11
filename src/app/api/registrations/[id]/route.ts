@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import prisma from '@/lib/prisma'
+import { mergeEventAdditionalData } from '@/lib/event-data'
 
 
 
@@ -150,23 +151,17 @@ export async function PATCH(
       })
     }
 
-    // 2. Merge additionalData
-    let currentAdditionalData: Record<string, any> = {}
-    try {
-      currentAdditionalData = JSON.parse(reg.person.additionalData || '{}')
-    } catch (e) {}
-
-    // Clean customAnswers so old photo values cannot overwrite the new photo or removal
+    // 2. Merge additionalData scoped strictly to THIS event (without corrupting other events)
     const cleanCustomAnswers = { ...(customAnswers || {}) }
     delete cleanCustomAnswers.fotoIngreso
     delete cleanCustomAnswers.foto
+    delete cleanCustomAnswers.__byEvent
 
     const finalPhotoVal = (fotoIngreso && typeof fotoIngreso === 'string' && fotoIngreso.trim()) 
       ? fotoIngreso.trim() 
       : (fotoIngreso === null ? null : undefined)
 
-    const updatedAdditionalData = {
-      ...currentAdditionalData,
+    const eventPatchFields = {
       ...cleanCustomAnswers,
       ...(eps !== undefined && { eps: typeof eps === 'string' ? eps.trim().toUpperCase() : eps }),
       ...(contactoEmergencia !== undefined && { contactoEmergencia: typeof contactoEmergencia === 'string' ? contactoEmergencia.trim().toUpperCase() : contactoEmergencia }),
@@ -177,6 +172,13 @@ export async function PATCH(
       ...(victima !== undefined && { victima }),
       ...(finalPhotoVal !== undefined && { fotoIngreso: finalPhotoVal, foto: finalPhotoVal })
     }
+
+    const updatedAdditionalDataJson = mergeEventAdditionalData(
+      reg.person.additionalData,
+      reg.eventId,
+      eventPatchFields,
+      { replaceEventScope: false }
+    )
 
     // 3. Update Person record
     const parsedBirthDate = birthDate ? new Date(birthDate) : undefined
@@ -197,7 +199,7 @@ export async function PATCH(
         ...(specialCondition !== undefined && { specialCondition: specialCondition || null }),
         ...(locationType !== undefined && { locationType: locationType || null }),
         ...(educationLevel !== undefined && { educationLevel: educationLevel || null }),
-        additionalData: JSON.stringify(updatedAdditionalData)
+        additionalData: updatedAdditionalDataJson
       }
     })
 

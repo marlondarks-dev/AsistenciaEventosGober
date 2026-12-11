@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { mergeEventAdditionalData } from '@/lib/event-data'
 
 export async function POST(req: Request) {
   try {
@@ -25,16 +26,20 @@ export async function POST(req: Request) {
         data: { checkpoints: JSON.stringify(cpArray) }
       })
 
-      // Si es el punto de Ingreso, guardar también como foto de perfil del participante
+      // Si es el punto de Ingreso, guardar también como foto de perfil para ESTE evento únicamente
       if (checkpoint === 'Ingreso' && reg.personId) {
         try {
           const person = await prisma.person.findUnique({ where: { id: reg.personId } })
           if (person) {
-            const addData = person.additionalData ? JSON.parse(person.additionalData) : {}
-            addData.fotoIngreso = evidenceUrl
+            const nextAdditionalData = mergeEventAdditionalData(
+              person.additionalData,
+              reg.eventId,
+              { fotoIngreso: evidenceUrl, foto: evidenceUrl },
+              { replaceEventScope: false }
+            )
             await prisma.person.update({
               where: { id: reg.personId },
-              data: { additionalData: JSON.stringify(addData) }
+              data: { additionalData: nextAdditionalData }
             })
           }
         } catch (err) {}

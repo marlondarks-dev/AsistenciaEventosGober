@@ -295,6 +295,55 @@ export async function POST(
       })
     }
 
+    if (action === 'mark_all_asistio') {
+      // Marca como ASISTIO (con checkpoint 'Ingreso') a todos los participantes REGISTRADO
+      // sin requerir ni tocar refrigerios.
+      let updatedCount = 0
+
+      for (const reg of event.registrations) {
+        if (reg.status !== 'ASISTIO') {
+          let cps: any[] = []
+          try {
+            cps = typeof reg.checkpoints === 'string' ? JSON.parse(reg.checkpoints || '[]') : (reg.checkpoints || [])
+            if (!Array.isArray(cps)) cps = []
+          } catch {
+            cps = []
+          }
+
+          const timeIso = reg.registeredAt ? new Date(reg.registeredAt).toISOString() : new Date().toISOString()
+          const hasIngreso = cps.some((c: any) => c && c.name === 'Ingreso')
+          if (!hasIngreso) {
+            cps.unshift({
+              name: 'Ingreso',
+              timestamp: timeIso,
+              attendedBy: 'Auto-registro (Mismo Día)'
+            })
+          }
+
+          await prisma.registration.update({
+            where: { id: reg.id },
+            data: {
+              status: 'ASISTIO',
+              attendedAt: reg.attendedAt || new Date(timeIso),
+              attendedBy: reg.attendedBy || 'Auto-registro (Mismo Día)',
+              checkpoints: JSON.stringify(cps)
+            }
+          })
+          updatedCount++
+        }
+      }
+
+      revalidatePath(`/admin/events/${eventId}`)
+      revalidatePath(`/admin/events/${eventId}/report`)
+      return NextResponse.json({
+        success: true,
+        updatedCount,
+        message: updatedCount > 0
+          ? `Se marcaron ${updatedCount} participantes como ASISTIÓ (con punto de Ingreso, sin depender de refrigerios).`
+          : 'Todos los participantes ya tenían su asistencia confirmada.'
+      })
+    }
+
     return NextResponse.json({ error: 'Acción no soportada' }, { status: 400 })
   } catch (error: any) {
     console.error('Reconcile execute error:', error)
