@@ -8,10 +8,6 @@ import UsersTableClient from './UsersTableClient'
 export const instant = false
 
 export default async function UsersPage() {
-  try {
-    await prisma.$executeRawUnsafe(`ALTER TABLE "User" ADD COLUMN "assignedEventId" TEXT;`)
-  } catch (e) {}
-
   const [users, events] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: 'desc' }

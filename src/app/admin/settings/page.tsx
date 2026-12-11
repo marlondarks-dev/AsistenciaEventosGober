@@ -68,8 +68,8 @@ export default async function SettingsPage() {
               <Database size={22} color="#16A34A" />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#1E293B' }}>Base de Datos SQLite</h3>
-              <span style={{ fontSize: '0.75rem', color: '#16A34A', fontWeight: 700 }}>● Conectada (Prisma ORM)</span>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#1E293B' }}>Base de Datos MySQL</h3>
+              <span style={{ fontSize: '0.75rem', color: '#16A34A', fontWeight: 700 }}>● Conectada (Prisma ORM + MySQL)</span>
             </div>
           </div>
           
@@ -89,7 +89,7 @@ export default async function SettingsPage() {
           </div>
 
           <p style={{ fontSize: '0.8rem', color: '#64748B', margin: 0 }}>
-            Ubicación: <code>prisma/dev.db</code> con almacenamiento local para fotos en <code>/public/uploads</code>.
+            Motor: <code>MySQL / MariaDB</code> (esquema gestionado por migraciones idempotentes) con almacenamiento local para fotos en <code>/public/uploads</code>.
           </p>
         </div>
 

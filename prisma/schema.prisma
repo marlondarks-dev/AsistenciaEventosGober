@@ -3,88 +3,101 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
 model User {
   id              String   @id @default(cuid())
-  email           String   @unique
-  passwordHash    String
-  name            String
-  role            String   @default("AUXILIAR") // ADMIN, GESTOR, AUXILIAR, VALIDADOR, CONSULTA
-  assignedEventId String?  // ID del evento asignado para operadores de refrigerios/asistencia
+  email           String   @unique @db.VarChar(191)
+  passwordHash    String   @db.VarChar(255)
+  name            String   @db.VarChar(191)
+  role            String   @default("AUXILIAR") @db.VarChar(50) // ADMIN, GESTOR, AUXILIAR, VALIDADOR, CONSULTA
+  assignedEventId String?  @db.VarChar(191) // ID del evento asignado para operadores de refrigerios/asistencia
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  @@index([role])
+  @@index([assignedEventId])
 }
 
 model Event {
   id             String         @id @default(cuid())
-  name           String
-  description    String?
+  name           String         @db.VarChar(255)
+  description    String?        @db.Text
   startDate      DateTime
   endDate        DateTime
-  location       String?
-  organizer      String?
+  location       String?        @db.VarChar(255)
+  organizer      String?        @db.VarChar(255)
   capacity       Int?
-  status         String         @default("BORRADOR") // BORRADOR, PUBLICADO, ABIERTO, CERRADO, FINALIZADO
-  imageUrl       String?
-  requiredFields String         @default("{}") // JSON config of required fields
+  status         String         @default("BORRADOR") @db.VarChar(50) // BORRADOR, PUBLICADO, ABIERTO, CERRADO, FINALIZADO
+  imageUrl       String?        @db.Text
+  requiredFields String         @default("{}") @db.LongText // JSON config of required fields
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   deadline       DateTime?
-  successMessage String?
+  successMessage String?        @db.Text
   registrations  Registration[]
+
+  @@index([status])
+  @@index([startDate])
 }
 
 model Person {
-  id                 String         @id @default(cuid())
-  documentType       String
-  documentNumber     String
-  firstName          String
-  middleName         String?
-  lastName           String
-  secondLastName     String?
-  birthDate          DateTime?
-  gender             String?
-  sex                String?
-  specialCondition   String? 
-  municipality       String?
-  locationType       String?
-  educationLevel     String?
-  dependency         String?
-  additionalData     String? 
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
-  registrations      Registration[]
+  id               String         @id @default(cuid())
+  documentType     String         @db.VarChar(30)
+  documentNumber   String         @db.VarChar(60)
+  firstName        String         @db.VarChar(120)
+  middleName       String?        @db.VarChar(120)
+  lastName         String         @db.VarChar(120)
+  secondLastName   String?        @db.VarChar(120)
+  birthDate        DateTime?
+  gender           String?        @db.VarChar(60)
+  sex              String?        @db.VarChar(30)
+  specialCondition String?        @db.VarChar(120)
+  municipality     String?        @db.VarChar(120)
+  locationType     String?        @db.VarChar(60)
+  educationLevel   String?        @db.VarChar(60)
+  dependency       String?        @db.VarChar(191)
+  additionalData   String?        @db.LongText
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  registrations    Registration[]
 
   @@unique([documentType, documentNumber])
+  @@index([municipality])
+  @@index([lastName, firstName])
 }
 
 model Registration {
-  id             String    @id @default(cuid())
-  eventId        String
-  personId       String
-  qrToken        String    @unique
-  status         String    @default("REGISTRADO") // REGISTRADO, ASISTIO, CANCELADO
-  registeredAt   DateTime  @default(now())
-  attendedAt     DateTime?
-  attendedBy     String?   
-  checkpoints    String?   @default("[]") // JSON string of checkpoints history
-  
-  event          Event     @relation(fields: [eventId], references: [id])
-  person         Person    @relation(fields: [personId], references: [id])
+  id           String    @id @default(cuid())
+  eventId      String    @db.VarChar(191)
+  personId     String    @db.VarChar(191)
+  qrToken      String    @unique @db.VarChar(191)
+  status       String    @default("REGISTRADO") @db.VarChar(40) // REGISTRADO, ASISTIO, CANCELADO
+  registeredAt DateTime  @default(now())
+  attendedAt   DateTime?
+  attendedBy   String?   @db.VarChar(191)
+  checkpoints  String?   @default("[]") @db.LongText // JSON string of checkpoints history
+
+  event        Event     @relation(fields: [eventId], references: [id])
+  person       Person    @relation(fields: [personId], references: [id])
 
   @@unique([eventId, personId])
+  @@index([eventId, status])
+  @@index([personId])
+  @@index([registeredAt])
 }
 
 model ImportHistory {
   id              String   @id @default(cuid())
-  filename        String
-  importedBy      String
+  filename        String   @db.VarChar(255)
+  importedBy      String   @db.VarChar(191)
   recordsTotal    Int
   recordsNew      Int
   recordsUpdated  Int
   recordsRejected Int
   createdAt       DateTime @default(now())
+
+  @@index([createdAt])
 }

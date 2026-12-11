@@ -14,10 +14,6 @@ export async function POST(request: Request) {
       )
     }
 
-    try {
-      await prisma.$executeRawUnsafe(`ALTER TABLE "User" ADD COLUMN "assignedEventId" TEXT;`)
-    } catch (e) {}
-
     const normalizedEmail = email.toString().toLowerCase().trim()
 
     const user = await prisma.user.findUnique({
